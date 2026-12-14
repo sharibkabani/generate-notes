@@ -3,11 +3,12 @@
 Paste a Brightspace (D2L / MyLearningSpace) course link into Claude, say what you're studying for, and get an interactive study website built from **all** of the course's content:
 
 - **Exam brief** — date, time, room, format, weight, allowed aids, live countdown, question breakdown, pre-exam checklist
-- **Study plan** — day by day from today to the exam, built around your other commitments, ticks saved in your browser
+- **Study plan** — day by day from today to the exam, built around your other commitments, ticks saved in your browser, also in a pop-out drawer on every tab
 - **Teaching notes** — written for someone starting from zero: big idea, worked examples, "watch out" callouts, check-yourself questions, real figures from the slides, and scored **quiz breaks** (80% to move on, otherwise it tells you what to reread)
 - **Interactive labs** for the procedures your course tests (e.g. Master Theorem solver, algorithm visualizers, supply/demand shifter, elasticity calculator)
-- **Practice** that mirrors the real exam's format and per-chapter weighting, with every answer explained
+- **Practice** that mirrors the real exam's format and per-chapter weighting, with every answer explained, plus **answer tracking**: see what you missed, drill only your misses, copy a summary to paste back into Claude
 - **Flashcards**, **formula sheet**, and a **Pomodoro** timer
+- Graphs drawn wherever edges are listed, printable cheat sheets, and every tab remembers where you left off
 - Works on phones, dark mode, figures open in a zoomable lightbox
 
 It was distilled from two real builds (an algorithms test lab and a microeconomics midterm lab) and bakes in every fix that had to be asked for along the way: proper math typesetting (no raw `^2` or `log_b`), code blocks that scroll instead of wrapping, a scrollable tab bar, a sticky notes table of contents that follows your reading, real slide figures instead of redrawn ones, and more. See [`references/formatting-rules.md`](skills/brightspace-study-lab/references/formatting-rules.md).
@@ -48,7 +49,7 @@ skills/brightspace-study-lab/
 │   ├── site-blueprint.md        # tab menu, notes anatomy, labs by subject, practice + plan rules
 │   ├── formatting-rules.md      # writing, math, code, figures, layout fixes
 │   └── qa-checklist.md          # checks before publishing
-├── assets/starter/              # a working site shell: index.html, app.js, data.js, labs.js
+├── assets/starter/              # a working site shell: index.html, app.js, gfig.js, data.js, labs.js
 └── scripts/extract_figures.py   # crop figures out of slide PDFs/PPTX into WebP
 ```
 

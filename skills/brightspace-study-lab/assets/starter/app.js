@@ -6,10 +6,12 @@ const S = window.SITE || {};
 const $ = (s,r=document)=>r.querySelector(s);
 const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
 const NS = S.storeKey || (S.code||'lab').toLowerCase().replace(/[^a-z0-9]/g,'');
-const store = {
-  get(k,d){ try{ const v=localStorage.getItem(NS+'.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
-  set(k,v){ try{ localStorage.setItem(NS+'.'+k, JSON.stringify(v)); }catch(e){} }
-};
+const mkStore = area=>({
+  get(k,d){ try{ const v=window[area].getItem(NS+'.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ window[area].setItem(NS+'.'+k, JSON.stringify(v)); }catch(e){} }
+});
+const store = mkStore('localStorage');   /* progress: ticks, scores, answers */
+const sess = mkStore('sessionStorage');  /* UI state per browser tab, so two open copies don't fight */
 const esc = s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 const pct = (a,b)=>b?Math.round(100*a/b):0;
@@ -54,15 +56,22 @@ const TABS = (S.tabs || ['brief','plan','notes','labs','practice','cards','formu
 $$('section.tab').forEach(s=>{ if(!TABS.includes(s.id.slice(4))) s.remove(); });
 $('#tabs').innerHTML = TABS.map(t=>`<button role="tab" data-tab="${t}" aria-selected="false" aria-controls="tab-${t}">${esc(LABELS[t]||t)}</button>`).join('');
 const onShow = {};
+/* each tab remembers its scroll position: Notes ch 3 → Practice → Notes lands back on ch 3 */
+const pos = sess.get('pos',{}); let curTab = null;
+const savePos = ()=>{ if(curTab){ pos[curTab]=window.scrollY; sess.set('pos',pos); } };
+addEventListener('pagehide', savePos);
 function show(t){
   if(!TABS.includes(t)) t = TABS[0];
+  if(t!==curTab) savePos();
+  const back = t!==curTab && pos[t]!=null; curTab = t;
   TABS.forEach(x=>{ $('#tab-'+x).hidden = x!==t; });
   $$('#tabs button').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.tab===t)));
   try{ const b=$('#tabs button[aria-selected="true"]'); b && b.scrollIntoView({inline:'nearest',block:'nearest'}); }catch(e){}
-  store.set('tab', t);
+  store.set('tab', t); sess.set('tab', t);
   try{ history.replaceState(null,'','#'+t); }catch(e){}
   window.scrollTo(0,0);
   onShow[t] && onShow[t]();
+  if(back) setTimeout(()=>window.scrollTo({top:pos[t],behavior:'instant'}),0);  /* openNote's later timeout still wins */
 }
 $('#tabs').addEventListener('click', e=>{ const b=e.target.closest('button[data-tab]'); if(b) show(b.dataset.tab); });
 function openNote(id){
@@ -157,17 +166,36 @@ function tick(){
       <div class="day ${day.d===T?'today':day.d<T?'past':''}" ${day.d===T?'id="plan-today"':''}>
         <div class="d"><b>${f.w}</b>${f.m}${day.d===T?' · today':''}</div>
         <div class="panel stack" style="gap:8px"><h3>${day.title}</h3>${day.focus?`<p class="muted small">${day.focus}</p>`:''}
-          <div>${(day.tasks||[]).map((t,ti)=>{ const id=di+'-'+ti; const link=t.note?`<a href="#" data-note="${t.note}">Open</a>`:t.go?`<a href="#" data-go="${t.go}">Open</a>`:'';
-            return `<label class="task ${done[id]?'done':''}"><input type="checkbox" data-p="${id}" ${done[id]?'checked':''}><span class="t">${t.tag?`<span class="tagx">${esc(t.tag)}</span>`:''}${t.t} ${link}</span><span class="min">${t.min?t.min+' min':''}</span></label>`; }).join('')}</div>
+          <div>${tasks(day,di)}</div>
         </div></div>`; }).join('')}</div>`;
-  function upd(){ const all=$$('input[data-p]',el), n=all.filter(x=>x.checked).length; $('#planBar').style.width=pct(n,all.length)+'%'; $('#planScore').textContent=n+' / '+all.length+' tasks'; }
-  el.addEventListener('change',e=>{ const c=e.target.closest('input[data-p]'); if(!c) return; done[c.dataset.p]=c.checked; store.set('plan',done); c.closest('.task').classList.toggle('done',c.checked); upd(); });
-  upd();
-  onShow.plan=()=>{ const t=$('#plan-today'); if(t) setTimeout(()=>t.scrollIntoView({block:'center'}),0); };
+  function tasks(day,di){ return (day.tasks||[]).map((t,ti)=>{ const id=di+'-'+ti; const link=t.note?`<a href="#" data-note="${t.note}">Open</a>`:t.go?`<a href="#" data-go="${t.go}">Open</a>`:'';
+    return `<label class="task ${done[id]?'done':''}"><input type="checkbox" data-p="${id}" ${done[id]?'checked':''}><span class="t">${t.tag?`<span class="tagx">${esc(t.tag)}</span>`:''}${t.t} ${link}</span><span class="min">${t.min?t.min+' min':''}</span></label>`; }).join(''); }
+  /* left pop-out drawer: same checkboxes, same storage, reachable from every tab */
+  document.body.insertAdjacentHTML('beforeend',`<button class="plan-tab" id="planTab" type="button" aria-expanded="false" aria-controls="planDrawer">Plan <span class="num" id="planTabN"></span></button>
+    <aside class="plan-drawer" id="planDrawer" aria-label="Study plan checklist" hidden>
+      <div class="row" style="justify-content:space-between"><h3>Study plan</h3><button class="btn" id="planClose" type="button" aria-label="Close study plan">✕</button></div>
+      <div class="row"><div class="progress" style="flex:1"><i id="planBar2"></i></div><span class="num small" id="planScore2"></span></div>
+      ${S.plan.map((day,di)=>{ const f=fmtDay(day.d); return `<div class="pd-day ${day.d===T?'today':''}"><p class="eyebrow">${f.w} ${f.m}${day.d===T?' · today':''}</p><h4>${day.title}</h4>${tasks(day,di)}</div>`; }).join('')}</aside>`);
+  const dr=$('#planDrawer'), tab=$('#planTab');
+  const setOpen=o=>{ dr.hidden=!o; tab.setAttribute('aria-expanded',String(o)); sess.set('drawer',o); if(o){ const t=$('.pd-day.today',dr); t&&t.scrollIntoView({block:'start'}); } };
+  tab.onclick=()=>setOpen(dr.hidden); $('#planClose').onclick=()=>setOpen(false);
+  dr.addEventListener('click',e=>{ if(e.target.closest('[data-note],[data-go]') && matchMedia('(max-width:700px)').matches) setOpen(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!dr.hidden) setOpen(false); });
+  function upd(){ const all=$$('input[data-p]',el), n=all.filter(x=>x.checked).length, p=pct(n,all.length)+'%', txt=n+' / '+all.length+' tasks';
+    $('#planBar').style.width=$('#planBar2').style.width=p; $('#planScore').textContent=$('#planScore2').textContent=txt; $('#planTabN').textContent=p; }
+  document.addEventListener('change',e=>{ const c=e.target.closest('input[data-p]'); if(!c) return; done[c.dataset.p]=c.checked; store.set('plan',done);
+    $$(`input[data-p="${c.dataset.p}"]`).forEach(x=>{ x.checked=c.checked; x.closest('.task').classList.toggle('done',c.checked); }); upd(); });
+  upd(); setOpen(sess.get('drawer',false));
+  let seen=false;
+  onShow.plan=()=>{ if(seen) return; seen=true; const t=$('#plan-today'); if(t) setTimeout(()=>t.scrollIntoView({block:'center'}),0); };
 })();
 
 /* ---------- quiz engine (one question at a time) ---------- */
 /* question: {q, o:[...], a:index, e:'explanation', c:'chapter key', src:'Quiz 2, Q5', keepOrder:true} */
+/* every answer is logged per question so the Practice tab can show misses and drill them */
+const qid = q=>q.id || q.q.replace(/<[^>]+>/g,'').slice(0,120);
+function logAnswer(q,ok){ const L=store.get('answers',{}), k=qid(q), r=L[k]||{n:0,right:0};
+  r.n++; if(ok) r.right++; r.last=ok; r.t=Date.now(); if(q.src) r.src=q.src; L[k]=r; store.set('answers',L); }
 function runQuiz(host, qs, opts={}){
   let i=0, right=0; const log=[];
   const order = qs.map(q=>{ if(q.keepOrder || q.o.length<=2) return q; const idx=shuffle(q.o.map((_,k)=>k)); const lastK=q.o.findIndex(x=>/^(all|none) of the above/i.test(x)); if(lastK>=0){ idx.splice(idx.indexOf(lastK),1); idx.push(lastK); } return Object.assign({},q,{o:idx.map(k=>q.o[k]),a:idx.indexOf(q.a)}); });
@@ -185,7 +213,7 @@ function runQuiz(host, qs, opts={}){
   }
   function answer(k){
     const q=order[i]; if(host.querySelector('.opt:disabled')) return;
-    const ok=k===q.a; if(ok) right++; log.push({q,ok});
+    const ok=k===q.a; if(ok) right++; log.push({q,ok}); logAnswer(q,ok);
     $$('.opt',host).forEach(b=>{ const bk=+b.dataset.k; b.disabled=true; b.classList.add(bk===q.a?'right':bk===k?'wrong':'dim'); });
     const ex=$('.explain',host); ex.hidden=false;
     ex.innerHTML=`<span class="res ${ok?'ok':'no'}">${ok?'Correct':'Not quite: the answer is '+String.fromCharCode(65+q.a)}</span><div>${q.e||''}</div>${q.src?`<span class="src">${esc(q.src)}</span>`:''}`;
@@ -268,14 +296,34 @@ window.runQuiz = runQuiz;
   el.innerHTML=`<div class="stack"><p class="eyebrow">${S.questions.length} questions</p><h2>Practice</h2><p class="lead">${S.practiceIntro||'Pick a topic to drill, or take a mock that mirrors the real exam. Every answer is explained.'}</p>
     <div class="filters" id="pf"><button aria-pressed="true" data-c="*">All topics</button>${CH.map(c=>`<button aria-pressed="false" data-c="${c.k}">${esc(c.name)}</button>`).join('')}</div>
     <div class="row"><button class="btn primary" id="pStart">Start drill</button>${S.mock?`<button class="btn" id="pMock">Mock exam (${S.mock.reduce((a,m)=>a+m.n,0)} Qs, real weighting)</button>`:''}<span class="small muted" id="pHist"></span></div></div>
-    <div class="panel" id="pHost"><p class="muted">Choose a set above.</p></div>`;
+    <div class="panel" id="pHost"><p class="muted">Choose a set above.</p></div>
+    <div class="panel stack" id="pRes"></div>`;
+  /* all questions on the site (practice + quiz breaks), so misses from anywhere can be drilled */
+  const ALL={}; S.questions.concat(...Object.values(S.quizBreaks||{}).map(b=>b.qs||[])).forEach(q=>{ ALL[qid(q)]=q; });
+  const plain=h=>{ const d=document.createElement('div'); d.innerHTML=h; return d.textContent.replace(/\s+/g,' ').trim(); };
+  function results(){ const L=store.get('answers',{}), ks=Object.keys(L).filter(k=>ALL[k]), miss=ks.filter(k=>!L[k].last);
+    const n=ks.reduce((a,k)=>a+L[k].n,0), r=ks.reduce((a,k)=>a+L[k].right,0);
+    $('#pRes').innerHTML=!ks.length?`<h3>Your results</h3><p class="muted small">Answer anything in a drill or quiz break and it shows up here.</p>`:
+      `<h3>Your results</h3><p>${ks.length} questions seen · ${n} answers · <b>${pct(r,n)}%</b> right · <b>${miss.length}</b> still wrong</p>
+      <div class="row">${miss.length?`<button class="btn primary" id="pMiss">Drill my misses (${miss.length})</button>`:''}<button class="btn" id="pCopy">Copy summary</button><button class="btn" id="pClear">Reset</button></div>
+      ${miss.length?`<details><summary>Questions you last got wrong</summary><ol class="small">${miss.map(k=>`<li>${ALL[k].q}${L[k].src?` <span class="src">${esc(L[k].src)}</span>`:''}</li>`).join('')}</ol></details>`:''}
+      <textarea id="pTxt" class="small" rows="6" hidden readonly></textarea>`;
+    typeset($('#pRes')); }
+  $('#pRes').addEventListener('click',e=>{ const L=store.get('answers',{});
+    if(e.target.closest('#pMiss')){ start(shuffle(Object.keys(L).filter(k=>ALL[k]&&!L[k].last).map(k=>ALL[k]))); $('#pHost').scrollIntoView({block:'start'}); }
+    if(e.target.closest('#pClear')){ store.set('answers',{}); results(); }
+    if(e.target.closest('#pCopy')){ /* pasteable into chat so Claude can see what to re-teach */
+      const txt=`${S.code||''} ${S.title||''} results\n`+Object.keys(L).filter(k=>ALL[k]).sort((a,b)=>L[a].last-L[b].last).map(k=>`${L[k].last?'✓':'✗'} ${L[k].right}/${L[k].n} · ${plain(ALL[k].q)}${L[k].src?' ('+L[k].src+')':''}`).join('\n');
+      const ta=$('#pTxt'); ta.value=txt; ta.hidden=false; ta.select();
+      try{ navigator.clipboard.writeText(txt).then(()=>{ e.target.textContent='Copied'; },()=>{}); }catch(err){} } });
+  onShow.practice=results; results();
   const showHist=()=>{ const h=store.get('attempts',[]); $('#pHist').textContent=h.length?`Last: ${h[h.length-1].score}% · best ${Math.max(...h.map(x=>x.score))}%`:''; };
   showHist();
   let sel='*';
   $('#pf').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; sel=b.dataset.c; $$('#pf button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
   function finish({right,total,score,log,host}){
     const by={}; log.forEach(({q,ok})=>{ const k=q.c||'*'; by[k]=by[k]||[0,0]; by[k][1]++; if(ok) by[k][0]++; });
-    const h=store.get('attempts',[]); h.push({t:Date.now(),score,total}); store.set('attempts',h.slice(-30)); showHist();
+    const h=store.get('attempts',[]); h.push({t:Date.now(),score,total}); store.set('attempts',h.slice(-30)); showHist(); results();
     host.innerHTML=`<div class="stack"><span class="eyebrow">Score</span><div class="big num">${right} / ${total}</div><p>${score}%</p>
       <div class="bars">${Object.entries(by).map(([k,[r,t]])=>{ const ch=CH.find(c=>c.k===k)||{}; return `<div class="brow"><span>${esc(chapName(k))}</span><div class="track"><div class="fill" style="width:${pct(r,t)}%;${pct(r,t)<70?'background:var(--bad)':''}"></div></div><span class="n num">${r}/${t}</span></div>${pct(r,t)<70&&ch.note?`<div><button class="btn" data-note="${ch.note}">Reread ${esc(ch.name)}</button></div>`:''}`; }).join('')}</div>
       <div class="row"><button class="btn primary" data-again>New set</button></div></div>`;
@@ -313,10 +361,18 @@ window.runQuiz = runQuiz;
 (function(){
   if(!TABS.includes('formulas')) return;
   const el=$('#tab-formulas');
-  el.innerHTML=`<div class="stack"><h2>Formula sheet</h2>${S.formulaNote?`<p class="lead">${S.formulaNote}</p>`:''}</div>
+  el.innerHTML=`<div class="stack"><div class="row" style="justify-content:space-between"><h2>Formula sheet</h2><button class="btn" data-print>Print</button></div>${S.formulaNote?`<p class="lead">${S.formulaNote}</p>`:''}</div>
     <div class="cols">${S.formulas.map(f=>`<div class="panel stack"><span class="eyebrow">${esc(f.group||'')}</span><h3>${f.name}</h3><div class="eq">${f.html}</div>${f.use?`<p class="small">${f.use}</p>`:''}${f.example?`<p class="small muted">${f.example}</p>`:''}</div>`).join('')}</div>`;
   typeset(el);
 })();
+
+/* ---------- print: any [data-print] button prints its tab ---------- */
+/* The artifact runs in a sandboxed frame where window.print() can be silently blocked, so print a copy in a new window first. */
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-print]'); if(!b) return;
+  const sec=b.closest('section.tab'); const css=$$('style').map(s=>s.outerHTML).join('');
+  const doc=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(document.title)}</title>${css}</head><body class="printing"><main class="wrap">${sec.innerHTML}</main><script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`;
+  let w=null; try{ w=window.open(URL.createObjectURL(new Blob([doc],{type:'text/html'})),'_blank'); }catch(err){}
+  if(!w) window.print(); });
 
 /* ---------- labs (from labs.js) ---------- */
 (function(){
@@ -415,5 +471,5 @@ window.runQuiz = runQuiz;
 /* ---------- start ---------- */
 mathify($('#tab-brief'));
 const hash=(location.hash||'').slice(1);
-show(TABS.includes(hash)?hash:store.get('tab',TABS[0]));
+show(TABS.includes(hash)?hash:sess.get('tab',store.get('tab',TABS[0])));
 })();

@@ -61,6 +61,8 @@ Each lab: a short "what this shows" line, controls on one side, the visual on th
 - Every option set has one defensible answer. Every question has an explanation that says why the right answer is right *and* why the tempting wrong one is wrong.
 - Shuffle option order per attempt, but keep "All of the above" style options last.
 - Score screen: total, per-topic bars, and links back to the notes section for weak topics. Save attempts per browser.
+- Prefer real questions: past quizzes, tests and assignments the user can see, cited by source. Original questions fill gaps and are labeled original. A printable PDF workbook of every real question (with the answer key as a separate file) is a good extra when the exam reuses them.
+- If MyLS marks a question's answer and it is wrong, say so in the explanation with the counterexample.
 - Sizes that worked: 80 to 150 practice questions, 30 to 60 T/F, 6 to 12 design problems, 40 to 120 flashcards. Quality beats count.
 
 ## Study plan rules
@@ -68,7 +70,9 @@ Each lab: a short "what this shows" line, controls on one side, the visual on th
 - One card per day from today to exam day, each with a title, a one-line focus, and 3 to 6 tasks with minutes and a link ("Open") into the exact notes section or tool.
 - Respect what the user said they must work around (interviews, shifts, other exams, assignment due dates); tag those tasks and give them their own colour. Light days around them.
 - Front-load the material with the most exam weight. Put a full mock exam two days out and a light review the day before.
-- Highlight today. Ticks persist in the browser; show overall progress.
+- Highlight today. Ticks persist in the browser; show overall progress. The same plan is in the left pop-out drawer on every tab.
+- When the user asks to replan, the plan starts from **today**, not the original start date. Bump `storeKey`-scoped plan ticks (e.g. a new key) so old ticks don't land on new tasks.
+- If the instructor reuses assignment or quiz questions on the exam (check the discussion board and announcements), give redoing those real questions their own blocks of time, ahead of original practice.
 - Exam day card: logistics only (what to bring, arrive time, lockdown browser test).
 
 ## Visual identity

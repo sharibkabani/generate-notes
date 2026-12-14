@@ -89,7 +89,11 @@ window.SITE = {
     { c: 'm2', q: 'Which of these is NOT in Θ(n^2)?', o: ['3n^2 + 5n', 'n^2 + n log n', 'n^2 log n', '(n + 1)^2'], a: 2,
       e: 'n^2 log n / n^2 = log n → ∞, so it grows faster. The others simplify to n^2 by the max rule.', src: 'Original, Quiz 1 style' },
     { c: 'm3', q: 'T(n) = 2T(n/2) + n solves to:', o: ['Θ(n)', 'Θ(n log n)', 'Θ(n^2)', 'Θ(log n)'], a: 1,
-      e: 'a = 2, b = 2, so log_2 2 = 1 = y: the balanced case gives Θ(n log n).', src: 'Quiz 2, Q3' }
+      e: 'a = 2, b = 2, so log_2 2 = 1 = y: the balanced case gives Θ(n log n).', src: 'Quiz 2, Q3' },
+    /* Any question that lists edges also draws them. Questions must stand alone: say what is being asked for. */
+    { c: 'm3', id: 'bfs-d', q: 'BFS from s on this undirected graph sets d[v] = fewest edges from s to v. What is d[t]?' +
+        GFIG({ e: 's-a s-b a-c b-c c-t', pos: { s:[0,1], a:[1,0], b:[1,2], c:[2,1], t:[3,1] }, cap: 'Undirected, unweighted' }),
+      o: ['1', '2', '3', '4'], a: 2, e: 's → a → c → t uses 3 edges, and every s–t path passes through c, which is 2 edges from s.', src: 'Original' }
   ],
 
   cards: [

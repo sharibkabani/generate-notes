@@ -69,6 +69,16 @@ Then extract text locally: PDFs with `pdftotext -layout` or PyMuPDF, PPTX with `
 - Assignments: `/d2l/lms/dropbox/user/folders_list.d2l?ou={ou}` (instructions, attachments, posted solutions, rubric).
 - Course outline / syllabus: usually the first content module or a link on the course home.
 
+## 4b. Lessons from real crawls
+
+- **Quiz and test attempts with feedback**: list attempts at `/d2l/lms/quizzing/user/quiz_submissions.d2l?qi={quizId}&ou={ou}`, open one at `/d2l/lms/quizzing/user/quiz_submissions_attempt.d2l?qi={quizId}&ai={attemptId}&ou={ou}`. Question text is often in shadow DOM or MathML and missing from plain page text: walk shadow roots and convert MathML. Attempts that only open in Respondus LockDown Browser can't be read; say so as a gap.
+- **Instructor lesson pages** (HTML topics): fetch each topic's `Url`; course images live under `/content/enforced/{ou}-{offering}/...`.
+- **DOCX/PPTX in the page** when you can't move the file out: unzip in-browser with `DecompressionStream('deflate-raw')` and read `word/document.xml` / `ppt/slides/*.xml`. Old binary `.doc`: strip non-ASCII bytes and search for known phrases.
+- **PDFs shown in a viewer iframe**: read text through the frame's `PDFViewerApplication.pdfDocument`, or load pdf.js with `getDocument({url, withCredentials:true})`. Scanned slides need rendering to canvas and reading as images.
+- **Figures from the page**: convert to WebP with `OffscreenCanvas` and pass out as base64 over several calls.
+- **Discussion boards** (Piazza etc.): the user signs in; read the exam-related posts (search "final", "exam", "midterm", "not on"). Instructor answers there often change scope.
+- **Sessions expire.** Brightspace may need the user's passkey or security key again; stop and ask them to sign back in rather than retrying.
+
 ## 5. What to capture (checklist)
 
 - **Exam facts**: date, start and end time, time zone, length, location(s) per campus, format (MC count, T/F, written), marks, weight, allowed aids (calculator, formula sheet, ID), lockdown browser, bonus questions.

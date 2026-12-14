@@ -264,6 +264,27 @@ figcaption{font-size:.84rem;color:var(--muted)}
 .tally i{width:12px;height:12px;border-radius:3px;background:var(--line)} .tally i.on{background:var(--bad)}
 
 footer.foot{border-top:1px solid var(--line);padding-block:20px 40px;font-size:.85rem;color:var(--muted)}
+
+/* ---------- study plan drawer (left pop-out, synced with the plan tab) ---------- */
+.plan-tab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:40;writing-mode:vertical-rl;padding:12px 7px;border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;background:var(--panel);color:var(--ink);font:600 .8rem var(--mono);box-shadow:0 4px 14px rgb(0 0 0/.12)}
+.plan-tab .num{color:var(--accent);margin-top:6px}
+.plan-drawer{position:fixed;left:0;top:calc(env(safe-area-inset-top,0px) + var(--head));bottom:0;z-index:45;width:min(380px,92vw);overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-right:1px solid var(--line);box-shadow:8px 0 28px rgb(0 0 0/.18);padding:16px;display:grid;gap:12px;align-content:start}
+.plan-drawer[hidden]{display:none}
+.pd-day{border-top:1px solid var(--line);padding-top:10px}.pd-day.today{border-top:2px solid var(--accent)}.pd-day h4{margin:2px 0 4px}
+/* ---------- graph figures (window.GFIG): colours via classes so dark mode just works ---------- */
+.gfig svg{width:100%;height:auto;display:block;margin:0 auto}
+.gfig .ge{stroke:var(--muted);stroke-width:2}.gfig .ge.hl{stroke:var(--accent);stroke-width:3.5}.gfig .ga{fill:var(--muted)}
+.gfig .gn{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.gfig text{font:700 14px var(--mono);paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.gfig .gl{fill:var(--ink)}.gfig .gw{fill:var(--ink);font-size:13px}
+/* ---------- print: only the content, on white ---------- */
+@media print{
+  :root{--paper:#fff!important;--panel:#fff!important;--ink:#000!important;--muted:#333!important;--line:#bbb!important;color-scheme:light!important}
+  .top,.foot,.plan-tab,.plan-drawer,.pomo,.pomo-pill,.btn,[data-print],.toc{display:none!important}
+  body,.panel{background:#fff!important;color:#000!important;box-shadow:none!important}
+  .panel,figure,.ex{break-inside:avoid}
+  @page{margin:12mm}
+}
 </style>
 </head>
 <body>
@@ -323,6 +344,7 @@ footer.foot{border-top:1px solid var(--line);padding-block:20px 40px;font-size:.
 <!-- If the course needs heavy math, publish MathJax's tex-svg.js as a local file and uncomment:
 <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
 <script src="tex-svg.js" async></script> -->
+<script src="gfig.js"></script>
 <script src="data.js"></script>
 <script src="labs.js"></script>
 <script src="app.js"></script>
